@@ -2,6 +2,7 @@ package com.hanyumock.hsk.data.remote.openrouter
 
 import com.hanyumock.hsk.data.local.AudioCacheManager
 import com.hanyumock.hsk.data.remote.QuestionAudioSynthesizer
+import com.hanyumock.hsk.domain.engine.SpeechScriptCleaner
 import com.hanyumock.hsk.domain.gateway.AiModelConfig
 import com.hanyumock.hsk.domain.model.ExamQuestion
 import com.hanyumock.hsk.domain.model.HskPart
@@ -212,13 +213,14 @@ class OpenRouterAudioSynthesizer(
         profile: OpenRouterTtsProfile
     ): String {
         cacheManager.findExistingFile(sessionId, fileName)?.let { return it }
+        val speakable = SpeechScriptCleaner.clean(text)
         val instructions = styleHint.takeIf { profile.supportsInstructions && it.isNotBlank() }
         val rawBytes = if (profile.serializeRequests) {
             freeTierMutex.withLock {
-                restClient.generateSpeech(modelId, text, voice, profile.format, instructions)
+                restClient.generateSpeech(modelId, speakable, voice, profile.format, instructions)
             }
         } else {
-            restClient.generateSpeech(modelId, text, voice, profile.format, instructions)
+            restClient.generateSpeech(modelId, speakable, voice, profile.format, instructions)
         }
         return cacheManager.saveAudioFile(
             sessionId = sessionId,

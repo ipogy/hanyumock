@@ -2,6 +2,7 @@ package com.hanyumock.hsk.data.remote.gemini
 
 import com.hanyumock.hsk.data.local.AudioCacheManager
 import com.hanyumock.hsk.data.remote.QuestionAudioSynthesizer
+import com.hanyumock.hsk.domain.engine.SpeechScriptCleaner
 import com.hanyumock.hsk.domain.gateway.AiModelConfig
 import com.hanyumock.hsk.domain.gateway.ListeningTtsClient
 import com.hanyumock.hsk.domain.model.ExamQuestion
@@ -40,7 +41,7 @@ class PartAudioSynthesizer(private val ttsClient: ListeningTtsClient, private va
         val mainPath = cacheManager.findExistingFile(sessionId, "${spec.audioGroupId}_q.wav") ?: run {
             val wav = ttsClient.synthesizeSingleSpeakerWav(
                 modelId = config.ttsSingleModel,
-                text = question.prompt,
+                text = SpeechScriptCleaner.clean(question.prompt),
                 voice = promptVoice,
                 styleHint = "natural standard Mandarin test narrator",
                 voiceName = VOICE_FEMALE
@@ -60,7 +61,7 @@ class PartAudioSynthesizer(private val ttsClient: ListeningTtsClient, private va
         val mainPath = cacheManager.findExistingFile(sessionId, mainFileName) ?: run {
             val convWav = ttsClient.synthesizeConversationWav(
                 modelId = config.ttsConversationModel,
-                turns = question.listeningTurns,
+                turns = question.listeningTurns.map { it.copy(text = SpeechScriptCleaner.clean(it.text)) },
                 speakerVoices = mapOf(
                     "SPEAKER_A" to VOICE_FEMALE,
                     "SPEAKER_B" to VOICE_MALE
@@ -81,7 +82,9 @@ class PartAudioSynthesizer(private val ttsClient: ListeningTtsClient, private va
         val mainFileName = "${spec.audioGroupId}_talk.wav"
         val mainPath = cacheManager.findExistingFile(sessionId, mainFileName) ?: run {
             val voice = question.listeningTurns.firstOrNull()?.voice ?: MandarinVoice.MALE_CALM
-            val fullScript = question.listeningTurns.joinToString("，") { it.text }
+            val fullScript = SpeechScriptCleaner.clean(
+                question.listeningTurns.joinToString("，") { it.text }
+            )
             val talkWav = ttsClient.synthesizeSingleSpeakerWav(
                 modelId = config.ttsConversationModel,
                 text = fullScript,
@@ -106,7 +109,7 @@ class PartAudioSynthesizer(private val ttsClient: ListeningTtsClient, private va
         return cacheManager.findExistingFile(sessionId, fileName) ?: run {
             val wav = ttsClient.synthesizeSingleSpeakerWav(
                 modelId = config.ttsSingleModel,
-                text = question.prompt,
+                text = SpeechScriptCleaner.clean(question.prompt),
                 voice = MandarinVoice.FEMALE_CLEAR,
                 styleHint = "clear standard Mandarin question narrator",
                 voiceName = VOICE_FEMALE

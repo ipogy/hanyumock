@@ -34,6 +34,9 @@ object QuestionValidator {
         }
         dto.questions.forEachIndexed { idx, q ->
             if (q.prompt.isBlank()) errors += "Dialogue[$idx] prompt blank."
+            if (SpeechScriptCleaner.containsSpeakerLabel(q.prompt)) {
+                errors += "Dialogue[$idx] prompt contains a speaker label; labels are spoken by TTS."
+            }
             if (q.options.size != optionCount) errors += "Dialogue[$idx] must have $optionCount options."
             if (q.correctIndex !in 0 until optionCount) errors += "Dialogue[$idx] correctIndex out of range."
             if (q.options.any { it.text.isBlank() }) errors += "Dialogue[$idx] has blank option."
@@ -55,6 +58,9 @@ object QuestionValidator {
         if (dto.turns.isEmpty()) errors += "Conversation turns cannot be empty."
         if (dto.turns.any { it.speakerId !in speakerIds || it.text.isBlank() }) {
             errors += "Conversation contains undefined speakerId or empty turn text."
+        }
+        if (dto.turns.any { SpeechScriptCleaner.containsSpeakerLabel(it.text) }) {
+            errors += "Conversation turn text contains a speaker label; labels are spoken by TTS."
         }
         if (expectGraphic && dto.graphic == null) {
             errors += "Conversation graphic expected but graphic object is null."
@@ -83,6 +89,9 @@ object QuestionValidator {
         val errors = mutableListOf<String>()
         if (dto.segments.isEmpty() || dto.segments.any { it.text.isBlank() }) {
             errors += "Monologue segments cannot be empty."
+        }
+        if (dto.segments.any { SpeechScriptCleaner.containsSpeakerLabel(it.text) }) {
+            errors += "Monologue segment text contains a speaker label; labels are spoken by TTS."
         }
         if (expectGraphic && dto.graphic == null) {
             errors += "Monologue graphic expected but graphic object is null."
